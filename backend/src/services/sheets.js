@@ -17,15 +17,20 @@ export async function appendSessionRow(row) {
     redirect: "follow",
   });
 
+  const text = await res.text();
   let body = null;
   try {
-    body = await res.json();
+    body = JSON.parse(text);
   } catch {
-    // Apps Script sometimes returns non-JSON on auth/redirect failures;
-    // the !res.ok / !body?.ok check below still surfaces a useful error.
+    // Apps Script sometimes returns non-JSON (e.g. an HTML page) on
+    // auth/redirect failures; the !res.ok / !body?.ok check below still
+    // surfaces a useful error, including a snippet of what came back.
   }
 
   if (!res.ok || !body?.ok) {
-    throw new Error(body?.error || `Apps Script request failed (${res.status})`);
+    const snippet = text.slice(0, 300);
+    throw new Error(
+      body?.error || `Apps Script request failed (${res.status}): ${snippet}`
+    );
   }
 }

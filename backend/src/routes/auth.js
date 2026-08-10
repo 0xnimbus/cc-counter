@@ -35,7 +35,7 @@ router.post("/register", async (req, res) => {
 
   try {
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = createUser({ name, username, passwordHash });
+    const user = await createUser({ name, username, passwordHash });
     const sessionUser = issueSession(res, user);
     return res.status(201).json({ user: sessionUser });
   } catch (err) {
@@ -50,7 +50,7 @@ router.post("/login", async (req, res) => {
     return res.status(400).json({ error: "Username and password are required." });
   }
 
-  const user = findByUsername(username);
+  const user = await findByUsername(username);
   if (!user) {
     return res.status(401).json({ error: "Invalid username or password." });
   }

@@ -1,39 +1,31 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import { createClient } from "redis";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(__dirname, "..", "..", "data");
-const USERS_FILE = path.join(DATA_DIR, "users.json");
+let clientPromise = null;
 
-function ensureStore() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(USERS_FILE)) fs.writeFileSync(USERS_FILE, "[]", "utf8");
-}
-
-function readUsers() {
-  ensureStore();
-  return JSON.parse(fs.readFileSync(USERS_FILE, "utf8"));
-}
-
-function writeUsers(users) {
-  ensureStore();
-  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), "utf8");
-}
-
-export function findByUsername(username) {
-  const normalized = username.trim().toLowerCase();
-  return readUsers().find((u) => u.username === normalized) || null;
-}
-
-export function createUser({ name, username, passwordHash }) {
-  const users = readUsers();
-  const normalized = username.trim().toLowerCase();
-
-  if (users.some((u) => u.username === normalized)) {
-    throw new Error("That username is already taken.");
+function getClient() {
+  if (!clientPromise) {
+    const client = createClient({ url: process.env.REDIS_URL });
+    client.on("error", (err) => console.error("Redis client error:", err.message));
+    clientPromise = client.connect().then(() => client);
   }
+  return clientPromise;
+}
+
+function userKey(username) {
+  return `user:${username}`;
+}
+
+export async function findByUsername(username) {
+  const client = await getClient();
+  const normalized = username.trim().toLowerCase();
+  const raw = await client.get(userKey(normalized));
+  return raw ? JSON.parse(raw) : null;
+}
+
+export async function createUser({ name, username, passwordHash }) {
+  const client = await getClient();
+  const normalized = username.trim().toLowerCase();
 
   const user = {
     id: crypto.randomUUID(),
@@ -43,7 +35,13 @@ export function createUser({ name, username, passwordHash }) {
     createdAt: new Date().toISOString(),
   };
 
-  users.push(user);
-  writeUsers(users);
+  // NX makes this an atomic "create only if the username isn't taken",
+  // avoiding a race between two simultaneous registrations for the same
+  // username.
+  const wasSet = await client.set(userKey(normalized), JSON.stringify(user), { NX: true });
+  if (!wasSet) {
+    throw new Error("That username is already taken.");
+  }
+
   return user;
 }
