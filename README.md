@@ -8,8 +8,8 @@ Google Sheet.
 - **Backend:** Node.js + Express, local username/password auth (bcrypt) and
   appends rows to Google Sheets via a Google Apps Script Web App
 
-KPIs tracked per session: Dials, Connects, Voicemails, Appointments Set, Not
-Interested, Follow-ups Scheduled.
+KPIs tracked per session: DNA, Call 1, Call 2, Call 3, Emailed, Declined,
+Meeting Booked, Texted.
 
 ## How it works
 
@@ -38,7 +38,7 @@ google-apps-script/    Code.gs — paste this into your sheet's Apps Script edit
 ### a) Create the sheet
 
 - Create a new Google Sheet. Add a header row, e.g.:
-  `Submitted At | Name | Username | Session Start | Session End | Duration | Dials | Connects | Voicemails | Appointments Set | Not Interested | Follow-ups Scheduled`
+  `Submitted At | Name | Username | Session Start | Session End | Duration | DNA | Call 1 | Call 2 | Call 3 | Emailed | Declined | Meeting Booked | Texted`
 
 ### b) Attach and deploy the Apps Script
 

@@ -5,12 +5,14 @@ import { appendSessionRow } from "../services/sheets.js";
 const router = Router();
 
 const KPI_FIELDS = [
-  "dials",
-  "connects",
-  "voicemails",
-  "appointmentsSet",
-  "notInterested",
-  "followUps",
+  "dna",
+  "call1",
+  "call2",
+  "call3",
+  "emailed",
+  "declined",
+  "meetingBooked",
+  "texted",
 ];
 
 function formatDuration(seconds) {

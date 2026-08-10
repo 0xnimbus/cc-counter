@@ -1,10 +1,12 @@
 export const KPI_DEFS = [
-  { key: "dials", label: "Dials" },
-  { key: "connects", label: "Connects" },
-  { key: "voicemails", label: "Voicemails" },
-  { key: "appointmentsSet", label: "Appointments Set" },
-  { key: "notInterested", label: "Not Interested" },
-  { key: "followUps", label: "Follow-ups Scheduled" },
+  { key: "dna", label: "DNA" },
+  { key: "call1", label: "Call 1" },
+  { key: "call2", label: "Call 2" },
+  { key: "call3", label: "Call 3" },
+  { key: "emailed", label: "Emailed" },
+  { key: "declined", label: "Declined" },
+  { key: "meetingBooked", label: "Meeting Booked" },
+  { key: "texted", label: "Texted" },
 ];
 
 export function emptyKpis() {
