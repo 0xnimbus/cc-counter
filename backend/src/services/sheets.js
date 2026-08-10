@@ -1,37 +1,31 @@
-import { google } from "googleapis";
-
-let sheetsClient = null;
-
-function getSheetsClient() {
-  if (sheetsClient) return sheetsClient;
-
-  const privateKey = (process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY || "").replace(/\\n/g, "\n");
-
-  const auth = new google.auth.JWT({
-    email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-    key: privateKey,
-    scopes: ["https://www.googleapis.com/auth/spreadsheets"],
-  });
-
-  sheetsClient = google.sheets({ version: "v4", auth });
-  return sheetsClient;
-}
-
-// Appends one row representing a finished cold-call session to the configured sheet.
+// Sends session rows to a Google Apps Script Web App bound to the target
+// sheet, instead of talking to the Sheets API directly. This avoids needing
+// a Google Cloud project, enabled APIs, or a service account key — the
+// script itself holds the permission to edit the sheet.
 export async function appendSessionRow(row) {
-  const sheets = getSheetsClient();
-  const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-  const range = process.env.GOOGLE_SHEETS_RANGE || "Sheet1!A:L";
+  const url = process.env.GOOGLE_APPS_SCRIPT_URL;
+  const secret = process.env.GOOGLE_APPS_SCRIPT_SECRET;
 
-  if (!spreadsheetId) {
-    throw new Error("GOOGLE_SHEETS_SPREADSHEET_ID is not configured.");
+  if (!url) {
+    throw new Error("GOOGLE_APPS_SCRIPT_URL is not configured.");
   }
 
-  await sheets.spreadsheets.values.append({
-    spreadsheetId,
-    range,
-    valueInputOption: "USER_ENTERED",
-    insertDataOption: "INSERT_ROWS",
-    requestBody: { values: [row] },
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret, row }),
+    redirect: "follow",
   });
+
+  let body = null;
+  try {
+    body = await res.json();
+  } catch {
+    // Apps Script sometimes returns non-JSON on auth/redirect failures;
+    // the !res.ok / !body?.ok check below still surfaces a useful error.
+  }
+
+  if (!res.ok || !body?.ok) {
+    throw new Error(body?.error || `Apps Script request failed (${res.status})`);
+  }
 }

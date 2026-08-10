@@ -6,7 +6,7 @@ Google Sheet.
 
 - **Frontend:** React + Vite, baby blue / white theme
 - **Backend:** Node.js + Express, local username/password auth (bcrypt) and
-  appends rows to Google Sheets via a service account
+  appends rows to Google Sheets via a Google Apps Script Web App
 
 KPIs tracked per session: Dials, Connects, Voicemails, Appointments Set, Not
 Interested, Follow-ups Scheduled.
@@ -21,47 +21,44 @@ Interested, Follow-ups Scheduled.
 3. The user taps `+` / `−` counters through their call session. Nothing is
    saved yet — it's just in-memory state in the browser.
 4. On "End Session", the app shows a summary. Submitting sends the totals to
-   the backend, which appends one row to a Google Sheet using a **service
-   account** (a separate Google identity you create and share the sheet
-   with) — this is unrelated to how users log in to the app.
+   the backend, which POSTs one row to a small **Google Apps Script Web App**
+   bound to your sheet — this is unrelated to how users log in to the app,
+   and needs no Google Cloud project or service account.
 
 ## Project layout
 
 ```
-backend/     Express API (local auth + Google Sheets integration)
-frontend/    React app (Vite)
+backend/              Express API (local auth + Sheets bridge)
+frontend/              React app (Vite)
+google-apps-script/    Code.gs — paste this into your sheet's Apps Script editor
 ```
 
 ## 1. Google Sheets setup (one-time)
 
-The app doesn't need Google sign-in, but it does write to a Google Sheet, so
-you need a Google Cloud project and a service account with access to that
-sheet.
-
-### a) Enable the Sheets API
-
-In https://console.cloud.google.com/, create/select a project, then go to
-APIs & Services > Library > search "Google Sheets API" > Enable.
-
-### b) Create a service account
-
-APIs & Services > Credentials > Create Credentials > Service account.
-
-- Give it any name (e.g. `cc-counter-sheets`).
-- No project roles are required (access is granted at the sheet level, see
-  below).
-- After creating it, open the service account > Keys > Add Key > Create new
-  key > JSON. This downloads a JSON file containing `client_email` and
-  `private_key` — you'll copy those into `backend/.env`.
-
-### c) Create and share the Google Sheet
+### a) Create the sheet
 
 - Create a new Google Sheet. Add a header row, e.g.:
   `Submitted At | Name | Username | Session Start | Session End | Duration | Dials | Connects | Voicemails | Appointments Set | Not Interested | Follow-ups Scheduled`
-- Copy the spreadsheet ID from its URL:
-  `https://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit`
-- Click **Share** and add the service account's `client_email` (from the JSON
-  key) as an **Editor**.
+
+### b) Attach and deploy the Apps Script
+
+- In the sheet: **Extensions > Apps Script**.
+- Delete the placeholder code and paste in the contents of
+  [`google-apps-script/Code.gs`](google-apps-script/Code.gs).
+- Replace `SHARED_SECRET` in the script with a long random string (e.g. run
+  `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`
+  locally and paste the result in). Save.
+- Click **Deploy > New deployment**.
+  - Type: **Web app**
+  - Execute as: **Me**
+  - Who has access: **Anyone**
+  - Click **Deploy**, then **Authorize access** and approve the permissions
+    prompt (it's your own script, acting on your own sheet).
+- Copy the **Web app URL** it gives you (ends in `/exec`).
+
+The deployed URL is only useful to whoever has both the URL and the shared
+secret, so keep the secret out of version control (it already is — see
+Security notes below).
 
 ## 2. Configure environment variables
 
@@ -74,10 +71,8 @@ Fill in `backend/.env`:
 
 - `SESSION_SECRET` — any long random string (e.g.
   `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`)
-- `GOOGLE_SHEETS_SPREADSHEET_ID` — from step 1c
-- `GOOGLE_SERVICE_ACCOUNT_EMAIL` / `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` — from
-  the JSON key downloaded in step 1b (keep the `\n` sequences in the private
-  key as-is, wrapped in quotes)
+- `GOOGLE_APPS_SCRIPT_URL` — the Web app URL from step 1b
+- `GOOGLE_APPS_SCRIPT_SECRET` — the same secret you put in `Code.gs`
 
 `frontend/.env` has no required values for local development — leave
 `VITE_API_BASE_URL` blank to use the Vite dev proxy.
@@ -124,9 +119,15 @@ would need to change.
 
 ## Security notes
 
-- The service account key (`GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`) and
-  `SESSION_SECRET` are secrets — never commit `.env` files (already covered
-  by `.gitignore`).
+- `GOOGLE_APPS_SCRIPT_SECRET` and `SESSION_SECRET` are secrets — never commit
+  `.env` files (already covered by `.gitignore`). The `SHARED_SECRET` you
+  paste into `Code.gs` lives only in the Apps Script editor (a separate copy
+  from this repo), not in version control — don't hardcode the real value
+  into the tracked `google-apps-script/Code.gs` file.
+- The Apps Script Web App is deployed with "Anyone" access, meaning anyone
+  who has *both* the deployment URL and the shared secret can append rows to
+  your sheet. The URL isn't guessable, but treat it as a credential — the
+  shared-secret check in `Code.gs` is what actually gates writes.
 - `backend/data/users.json` contains bcrypt password hashes, not plaintext,
   but it's still gitignored and should be treated as sensitive — back it up
   if you rely on it.
