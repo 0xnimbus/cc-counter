@@ -15,6 +15,26 @@ const SHARED_SECRET = "replace-with-a-long-random-string";
 // The tab within this spreadsheet that rows get appended to.
 const SHEET_NAME = "Sheet1";
 
+// Written automatically as row 1 the first time this sheet receives data.
+// Keep this in the same order as the row array the backend sends
+// (backend/src/routes/sessions.js).
+const HEADER_ROW = [
+  "Submitted At",
+  "Name",
+  "Username",
+  "Session Start",
+  "Session End",
+  "Duration",
+  "DNA",
+  "Call 1",
+  "Call 2",
+  "Call 3",
+  "Emailed",
+  "Declined",
+  "Meeting Booked",
+  "Texted",
+];
+
 function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents);
@@ -29,6 +49,10 @@ function doPost(e) {
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
     if (!sheet) {
       return jsonResponse({ error: `Sheet tab "${SHEET_NAME}" not found.` });
+    }
+
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(HEADER_ROW);
     }
 
     sheet.appendRow(payload.row);

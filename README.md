@@ -37,8 +37,9 @@ google-apps-script/    Code.gs — paste this into your sheet's Apps Script edit
 
 ### a) Create the sheet
 
-- Create a new Google Sheet. Add a header row, e.g.:
-  `Submitted At | Name | Username | Session Start | Session End | Duration | DNA | Call 1 | Call 2 | Call 3 | Emailed | Declined | Meeting Booked | Texted`
+- Create a new Google Sheet (or use an existing one). No need to add a header
+  row by hand — `Code.gs` writes it automatically the first time it receives
+  data, as long as the tab is empty when that happens.
 
 ### b) Attach and deploy the Apps Script
 
