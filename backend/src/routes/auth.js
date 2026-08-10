@@ -1,10 +1,10 @@
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { OAuth2Client } from "google-auth-library";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { findByUsername, createUser } from "../services/users.js";
 
 const router = Router();
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -13,41 +13,60 @@ const COOKIE_OPTIONS = {
   maxAge: 12 * 60 * 60 * 1000, // 12 hours
 };
 
-// Exchange a Google ID token (from Google Identity Services on the frontend)
-// for our own signed session cookie.
-router.post("/google", async (req, res) => {
-  const { credential } = req.body;
+function issueSession(res, user) {
+  const payload = { id: user.id, name: user.name, username: user.username };
+  const token = jwt.sign(payload, process.env.SESSION_SECRET, { expiresIn: "12h" });
+  res.cookie("session", token, COOKIE_OPTIONS);
+  return payload;
+}
 
-  if (!credential) {
-    return res.status(400).json({ error: "Missing credential." });
+router.post("/register", async (req, res) => {
+  const { name, username, password } = req.body;
+
+  if (!name?.trim() || !username?.trim() || !password) {
+    return res.status(400).json({ error: "Name, username, and password are required." });
+  }
+  if (username.trim().length < 3) {
+    return res.status(400).json({ error: "Username must be at least 3 characters." });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ error: "Password must be at least 8 characters." });
   }
 
   try {
-    const ticket = await googleClient.verifyIdToken({
-      idToken: credential,
-      audience: process.env.GOOGLE_CLIENT_ID,
-    });
-    const payload = ticket.getPayload();
-
-    const user = {
-      id: payload.sub,
-      name: payload.name,
-      email: payload.email,
-      picture: payload.picture,
-    };
-
-    const sessionToken = jwt.sign(user, process.env.SESSION_SECRET, { expiresIn: "12h" });
-    res.cookie("session", sessionToken, COOKIE_OPTIONS);
-    return res.json({ user });
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = createUser({ name, username, passwordHash });
+    const sessionUser = issueSession(res, user);
+    return res.status(201).json({ user: sessionUser });
   } catch (err) {
-    console.error("Google token verification failed:", err.message);
-    return res.status(401).json({ error: "Could not verify Google sign-in." });
+    return res.status(409).json({ error: err.message || "Could not create account." });
   }
 });
 
+router.post("/login", async (req, res) => {
+  const { username, password } = req.body;
+
+  if (!username?.trim() || !password) {
+    return res.status(400).json({ error: "Username and password are required." });
+  }
+
+  const user = findByUsername(username);
+  if (!user) {
+    return res.status(401).json({ error: "Invalid username or password." });
+  }
+
+  const valid = await bcrypt.compare(password, user.passwordHash);
+  if (!valid) {
+    return res.status(401).json({ error: "Invalid username or password." });
+  }
+
+  const sessionUser = issueSession(res, user);
+  return res.json({ user: sessionUser });
+});
+
 router.get("/me", requireAuth, (req, res) => {
-  const { id, name, email, picture } = req.user;
-  res.json({ user: { id, name, email, picture } });
+  const { id, name, username } = req.user;
+  res.json({ user: { id, name, username } });
 });
 
 router.post("/logout", (req, res) => {

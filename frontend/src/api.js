@@ -21,10 +21,17 @@ export function getCurrentUser() {
   return request("/api/auth/me");
 }
 
-export function signInWithGoogle(credential) {
-  return request("/api/auth/google", {
+export function login({ username, password }) {
+  return request("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ credential }),
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export function register({ name, username, password }) {
+  return request("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ name, username, password }),
   });
 }
 

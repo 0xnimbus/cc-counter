@@ -104,10 +104,21 @@ p.subtitle {
   padding: 6px 14px 6px 6px;
 }
 
-.user-pill img {
+.user-pill img,
+.user-avatar {
   width: 32px;
   height: 32px;
   border-radius: 50%;
+}
+
+.user-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--baby-blue-dark);
+  color: var(--white);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .user-pill span {
@@ -158,6 +169,43 @@ button {
   font-size: 13px;
   text-decoration: underline;
   padding: 4px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.field input {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--baby-blue-mid);
+  background: var(--white);
+  outline: none;
+}
+
+.field input:focus {
+  border-color: var(--baby-blue-dark);
+  box-shadow: 0 0 0 3px rgba(79, 168, 216, 0.2);
+}
+
+.auth-form .btn-primary {
+  margin-top: 4px;
 }
 
 .session-header {

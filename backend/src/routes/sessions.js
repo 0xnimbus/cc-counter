@@ -46,7 +46,7 @@ router.post("/", requireAuth, async (req, res) => {
   const row = [
     new Date().toISOString(),
     req.user.name,
-    req.user.email,
+    req.user.username,
     start.toISOString(),
     end.toISOString(),
     formatDuration(durationSeconds),

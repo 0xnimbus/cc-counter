@@ -9,7 +9,7 @@ import sessionRoutes from "./src/routes/sessions.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const REQUIRED_ENV = ["GOOGLE_CLIENT_ID", "SESSION_SECRET"];
+const REQUIRED_ENV = ["SESSION_SECRET"];
 const missing = REQUIRED_ENV.filter((key) => !process.env[key]);
 if (missing.length > 0) {
   console.warn(

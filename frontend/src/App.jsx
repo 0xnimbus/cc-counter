@@ -3,12 +3,20 @@ import Login from "./components/Login.jsx";
 import SessionTracker from "./components/SessionTracker.jsx";
 import SessionSummary from "./components/SessionSummary.jsx";
 import { emptyKpis } from "./kpis.js";
-import { getCurrentUser, signInWithGoogle, signOut } from "./api.js";
+import { getCurrentUser, signOut } from "./api.js";
+
+function initials(name) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+}
 
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
-  const [authError, setAuthError] = useState("");
 
   const [stage, setStage] = useState("idle"); // idle | tracking | summary
   const [kpis, setKpis] = useState(emptyKpis());
@@ -21,16 +29,6 @@ export default function App() {
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
-
-  async function handleSignedIn(credential) {
-    setAuthError("");
-    try {
-      const { user } = await signInWithGoogle(credential);
-      setUser(user);
-    } catch (err) {
-      setAuthError(err.message || "Sign-in failed.");
-    }
-  }
 
   async function handleSignOut() {
     await signOut().catch(() => {});
@@ -66,7 +64,7 @@ export default function App() {
         </div>
         {user && (
           <div className="user-pill">
-            <img src={user.picture} alt="" referrerPolicy="no-referrer" />
+            <span className="user-avatar">{initials(user.name)}</span>
             <span>{user.name}</span>
             <button type="button" className="btn-link" onClick={handleSignOut}>
               Sign out
@@ -79,10 +77,7 @@ export default function App() {
         {loading ? (
           <p className="subtitle">Loading…</p>
         ) : !user ? (
-          <>
-            {authError && <div className="error-banner">{authError}</div>}
-            <Login onSignedIn={handleSignedIn} onError={setAuthError} />
-          </>
+          <Login onAuthenticated={setUser} />
         ) : stage === "idle" ? (
           <div className="card">
             <h2>Ready when you are</h2>
@@ -106,7 +101,7 @@ export default function App() {
         )}
       </div>
 
-      <p className="footer-note">Signed in with Google · Data is only saved when you submit a session.</p>
+      <p className="footer-note">Data is only saved when you submit a session.</p>
     </div>
   );
 }
